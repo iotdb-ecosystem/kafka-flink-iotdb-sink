@@ -2,7 +2,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>org.iotdb.integrations</groupId>
+    <groupId>io.github.iotdb-ecosystem</groupId>
     <artifactId>kafka-flink-sink</artifactId>
     <version>1.0.0</version>
     <name>Kafka Flink Sink</name>
