@@ -1,53 +1,90 @@
-# Kafka Flink Sink
+# Kafka to IoTDB Flink Sink
 
-A small Flink job that consumes JSON events from Kafka and writes measurements through the Tree REST API.
+English | [中文](README_ZH.md)
 
-## Requirements
+A Flink streaming job that reads JSON events from Kafka and writes Tree-model measurements to IoTDB through the REST v1 API (`/rest/v1/nonQuery`).
 
-- Java 8 or newer
-- Maven 3.8 or newer
-- A Kafka cluster and a server with the Tree REST service enabled
+[![CI](https://github.com/iotdb-ecosystem/kafka-flink-iotdb-sink/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iotdb-ecosystem/kafka-flink-iotdb-sink/actions/workflows/ci.yml)
 
-## Build and test
+## What it does
+
+- Reads one Kafka topic whose name follows `sink_<database>_<table>`; each message is a JSON event with `timestamp` (epoch milliseconds), `dimensions` and `measurements`.
+- Builds one `INSERT INTO root.<database>.<table>.<dimension>...` statement per event, escapes text literals and posts it as `{"sql": "..."}` to `/rest/v1/nonQuery`.
+- Validates timestamps and numeric values before sending, and writes `null` measurements as SQL `NULL`.
+- Consumes with a Flink `KafkaSource` starting from the earliest offset and writes through a `RichSinkFunction` that authenticates with HTTP Basic.
+
+## Compatibility
+
+| IoTDB version | Data model | Protocol | JDK |
+|---|---|---|---|
+| 2.x | Tree | HTTP REST v1 (`/rest/v1/nonQuery`, SQL `INSERT`) | Java 8 or newer |
+
+- Flink 1.16.3: `flink-streaming-java` is `provided` and `flink-connector-kafka` is bundled; Jackson 2.17.3.
+- The job speaks REST only; it uses neither the IoTDB session API nor a JDBC driver. IoTDB also ships its own Flink connector, so this repository is a self-contained example job.
+
+## Build
+
+Prerequisites: a JDK 8 or newer and Maven 3.8 or newer. CI builds with Temurin 8.
 
 ```sh
-mvn test
-mvn package
+git clone https://github.com/iotdb-ecosystem/kafka-flink-iotdb-sink.git
+cd kafka-flink-iotdb-sink
+mvn -B -ntp verify
 ```
 
-The streaming runtime is provided by the Flink cluster. Copy runtime dependencies with `mvn dependency:copy-dependencies -DincludeScope=runtime`, then add the contents of `target/dependency` and the built job jar to the cluster library directory when the Kafka connector is not already installed.
+The build produces `target/kafka-flink-sink-1.0.0.jar`; the Flink runtime itself comes from the cluster.
 
-## Event format
+## Test
 
-Set `KAFKA_TOPIC` to a topic named `sink_<database>_<table>`. Each message is a UTF-8 JSON object with an epoch-millisecond timestamp, at least one device dimension, and one or more measurements:
+```sh
+mvn -B -ntp verify
+```
+
+Eleven unit tests cover JSON parsing, SQL generation and the HTTP client against a local server; no Kafka cluster and no IoTDB instance are needed, and this is exactly the command CI runs.
+
+## Configuration
+
+Settings are read from the environment or from Java system properties of the same name.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `KAFKA_BOOTSTRAP_SERVERS` | required | Kafka bootstrap servers |
+| `KAFKA_TOPIC` | required | Topic in `sink_<database>_<table>` form |
+| `KAFKA_GROUP_ID` | required | Consumer group |
+| `IOTDB_URL` | required | IoTDB REST base URL |
+| `IOTDB_USERNAME`, `IOTDB_PASSWORD` | required | Basic-auth credentials |
+| `IOTDB_CONNECT_TIMEOUT_MS` | `5000` | HTTP connect timeout |
+| `IOTDB_READ_TIMEOUT_MS` | `10000` | HTTP read timeout |
+| `SINK_PARALLELISM` | `1` | Sink parallelism, 1-256 |
 
 ```json
 {
   "timestamp": 1712725213155,
-  "dimensions": {
-    "site": "west",
-    "unit": "pump-7"
-  },
+  "dimensions": {"site": "west", "unit": "pump-7"},
   "measurements": [
     {"name": "temperature", "type": "DOUBLE", "value": 21.5},
-    {"name": "state", "type": "BOOLEAN", "value": true},
-    {"name": "label", "type": "TEXT", "value": "nominal"}
+    {"name": "state", "type": "BOOLEAN", "value": true}
   ]
 }
 ```
 
-Supported measurement types are `INT32`, `INT64`, `FLOAT`, `DOUBLE`, `BOOLEAN`, and `TEXT`; common integer, boolean, and string aliases are normalized. A `null` value is written as SQL `NULL`.
+Measurement types are `INT32`, `INT64`, `FLOAT`, `DOUBLE`, `BOOLEAN` and `TEXT`; common aliases for integers, booleans and strings are normalised.
 
-The topic database and table, dimensions, and measurement names become encoded path nodes under `root`. Text values are escaped before SQL generation. Timestamps and numeric values are validated before a request is sent.
+## Usage
 
-## Configuration
+```sh
+mvn -B -ntp verify
+mvn -q dependency:copy-dependencies -DincludeScope=runtime
+flink run -c org.iotdb.kafka.flink.KafkaJob target/kafka-flink-sink-1.0.0.jar
+```
 
-Copy `src/main/resources/sink.env.example` into the runtime environment and set:
+Copy `target/dependency` and the job jar to the cluster library directory when the Kafka connector is not installed on the cluster.
 
-- `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_TOPIC`, and `KAFKA_GROUP_ID`
-- `IOTDB_URL`, `IOTDB_USERNAME`, and `IOTDB_PASSWORD`
-- Optional `IOTDB_CONNECT_TIMEOUT_MS`, `IOTDB_READ_TIMEOUT_MS`, and `SINK_PARALLELISM`
+## Project status
 
-Settings can also be supplied as Java system properties with the same names. Keep credentials outside source control and use HTTPS outside trusted networks.
+Upstream candidate. Intended for `examples/` in apache/iotdb-extras; maintainers of apache/iotdb-extras are welcome to adopt this code — open an issue and we will transfer or co-maintain it.
 
-Run the job with the artifact on a Flink cluster's classpath and `org.iotdb.kafka.flink.KafkaJob` as the entry point.
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
+
