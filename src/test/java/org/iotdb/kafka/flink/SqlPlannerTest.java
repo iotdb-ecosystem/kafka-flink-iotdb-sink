@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 
 public class SqlPlannerTest {
@@ -51,6 +52,23 @@ public class SqlPlannerTest {
         EventRecord missingDimensions = sample();
         missingDimensions.setDimensions(new LinkedHashMap<>());
         assertThrows(IllegalArgumentException.class, () -> SqlPlanner.plan(missingDimensions));
+    }
+
+    @Test
+    public void plansTableColumnsAndTypedTabletValues() {
+        TableSqlPlanner.RecordPlan plan = TableSqlPlanner.plan(sample());
+        com.fasterxml.jackson.databind.node.ObjectNode request = plan.tabletRequest();
+
+        assertEquals("telemetry", plan.getDatabase());
+        assertEquals("events", plan.getTable());
+        assertEquals("[\"area\",\"block\",\"label\",\"value_x002E_temp\"]",
+                request.get("column_names").toString());
+        assertEquals("[\"TAG\",\"TAG\",\"FIELD\",\"FIELD\"]",
+                request.get("column_categories").toString());
+        assertEquals("[\"STRING\",\"STRING\",\"STRING\",\"DOUBLE\"]",
+                request.get("data_types").toString());
+        assertEquals("[[\"shanghai\",\"D\",\"line'1\",12.5]]", request.get("values").toString());
+        assertFalse(TableSqlPlanner.createTableSql(plan).contains("TIME"));
     }
 
     private static EventRecord sample() {

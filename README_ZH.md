@@ -2,14 +2,15 @@
 
 [English](README.md) | 中文
 
-一个 Flink 流作业，从 Kafka 读取 JSON 事件，并通过 REST v1 API（`/rest/v1/nonQuery`）把 Tree 模型的测点写入 IoTDB。
+一个 Flink 流作业，从 Kafka 读取 JSON 事件，并通过对应的 REST API 将数据写入 IoTDB Tree 或 Table 模型。
 
 [![CI](https://github.com/iotdb-ecosystem/kafka-flink-iotdb-sink/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iotdb-ecosystem/kafka-flink-iotdb-sink/actions/workflows/ci.yml)
 
 ## 功能说明
 
 - 读取一个 topic，其名称遵循 `sink_<database>_<table>`；每条消息是一个 JSON 事件，包含 `timestamp`（毫秒时间戳）、`dimensions` 与 `measurements`。
-- 为每个事件生成一条 `INSERT INTO root.<database>.<table>.<dimension>...` 语句，转义文本字面量后以 `{"sql": "..."}` 形式 POST 到 `/rest/v1/nonQuery`。
+- 通过 `IOTDB_MODEL` 选择模型（默认为 `tree`）。Tree 模式为每个事件生成一条 `INSERT INTO root.<database>.<table>.<dimension>...` 语句并 POST 到 `/rest/v1/nonQuery`。
+- Table 模式把 dimensions 映射为 TAG 列、measurements 映射为 FIELD 列；每个 sink 实例首次遇到 database/table 时创建 schema，并通过 `/rest/table/v1/insertTablet` 批量写入。
 - 发送前校验时间戳与数值，`null` 测点写成 SQL `NULL`。
 - 使用 Flink `KafkaSource`（从最早位点开始）消费，并通过一个带 HTTP Basic 认证的 `RichSinkFunction` 写入。
 
@@ -17,7 +18,7 @@
 
 | IoTDB 版本 | 数据模型 | 协议 | JDK |
 |---|---|---|---|
-| 2.x | Tree | HTTP REST v1（`/rest/v1/nonQuery`，SQL `INSERT`） | Java 8 及以上 |
+| 2.x | Tree 与 Table | HTTP REST v1 与 Table v1（`/rest/v1/nonQuery`、`/rest/table/v1/nonQuery`、`/rest/table/v1/insertTablet`） | Java 8 及以上 |
 
 - Flink 1.16.3：`flink-streaming-java` 为 `provided`，`flink-connector-kafka` 随作业打包；Jackson 2.17.3。
 - 作业只使用 REST 接口，不使用 IoTDB session API 或 JDBC 驱动。IoTDB 自身也提供 Flink 连接器，因此本仓库是一个自包含的示例作业。
@@ -40,7 +41,7 @@ mvn -B -ntp verify
 mvn -B -ntp verify
 ```
 
-11 个单元测试覆盖 JSON 解析、SQL 生成以及针对本地服务器的 HTTP 客户端；不需要 Kafka 集群，也不需要 IoTDB 实例，这正是 CI 执行的命令。
+13 个单元测试覆盖 JSON 解析、Tree 与 Table 规划以及本地 HTTP 写入路径；不需要 Kafka 集群，也不需要 IoTDB 实例，这正是 CI 执行的命令。
 
 ## 配置
 
@@ -53,6 +54,7 @@ mvn -B -ntp verify
 | `KAFKA_GROUP_ID` | 必填 | 消费者组 |
 | `IOTDB_URL` | 必填 | IoTDB REST 基础 URL |
 | `IOTDB_USERNAME`、`IOTDB_PASSWORD` | 必填 | Basic 认证凭据 |
+| `IOTDB_MODEL` | `tree` | `tree` 或 `table` |
 | `IOTDB_CONNECT_TIMEOUT_MS` | `5000` | HTTP 连接超时 |
 | `IOTDB_READ_TIMEOUT_MS` | `10000` | HTTP 读取超时 |
 | `SINK_PARALLELISM` | `1` | Sink 并行度，1-256 |
@@ -69,6 +71,8 @@ mvn -B -ntp verify
 ```
 
 测点类型支持 `INT32`、`INT64`、`FLOAT`、`DOUBLE`、`BOOLEAN` 与 `TEXT`；整数、布尔和字符串的常见别名会被归一化。
+
+Table 模式请设置 `IOTDB_MODEL=table`。topic 仍使用 `sink_<database>_<table>` 格式；事件的 dimensions 映射为 TAG 列，measurements 映射为 FIELD 列。每个 sink 实例首次处理 database/table 组合时会自动创建 schema。
 
 ## 使用
 

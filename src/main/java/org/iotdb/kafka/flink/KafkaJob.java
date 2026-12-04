@@ -24,9 +24,18 @@ public final class KafkaJob {
                 .build();
 
         StreamExecutionEnvironment environment = StreamExecutionEnvironment.getExecutionEnvironment();
-        environment.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-source")
-                .addSink(new IotdbSink())
-                .setParallelism(parallelism);
+        String model = environment("IOTDB_MODEL", "tree");
+        if ("tree".equalsIgnoreCase(model)) {
+            environment.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-source")
+                    .addSink(new IotdbSink())
+                    .setParallelism(parallelism);
+        } else if ("table".equalsIgnoreCase(model)) {
+            environment.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-source")
+                    .addSink(new IotdbTableSink())
+                    .setParallelism(parallelism);
+        } else {
+            throw new IllegalArgumentException("IOTDB_MODEL must be tree or table");
+        }
         environment.execute("Kafka to IoTDB sink");
     }
 
