@@ -84,6 +84,10 @@ flink run -c org.iotdb.kafka.flink.KafkaJob target/kafka-flink-sink-1.0.0.jar
 
 上游候选项目。计划进入 apache/iotdb-extras 的 `examples/` 目录；apache/iotdb-extras 的维护者欢迎接收本代码——请提交 issue，我们会转移代码或共同维护。
 
+## 上游来源
+
+本项目是 [`roadriman/kafka-flink-tdengine`](https://github.com/roadriman/kafka-flink-tdengine) 的 Apache IoTDB 对应实现，该上游是面向 TDengine 的数据管道集成。上游仓未声明可复用的开源协议，因此本项目是面向 Apache IoTDB 独立编写的实现，仅参考上游的功能范围与行为，不含上游代码。
+
 ## 许可证
 
 Apache-2.0，详见 [LICENSE](LICENSE)。
