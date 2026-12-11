@@ -86,11 +86,6 @@ Copy `target/dependency` and the job jar to the cluster library directory when t
 
 Upstream candidate. Intended for `examples/` in apache/iotdb-extras; maintainers of apache/iotdb-extras are welcome to adopt this code — open an issue and we will transfer or co-maintain it.
 
-## Provenance
-
-This project is the Apache IoTDB counterpart of [`roadriman/kafka-flink-tdengine`](https://github.com/roadriman/kafka-flink-tdengine), a TDengine sink integration. The upstream repository publishes no reusable license, so this is an independent implementation written for Apache IoTDB and referenced for scope and behaviour only; no upstream code is included.
-
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
-
