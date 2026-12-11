@@ -1,3 +1,5 @@
+> **Archived.** The Flink sink is covered by [`apache/iotdb-extras`](https://github.com/apache/iotdb-extras/tree/main/connectors/flink-iotdb-connector). This repository additionally demonstrated a Kafka-to-IoTDB job built on an older REST v1 client.
+
 # Kafka to IoTDB Flink Sink
 
 English | [中文](README_ZH.md)

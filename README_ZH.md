@@ -1,3 +1,5 @@
+> **已归档。** Flink sink 已由 [`apache/iotdb-extras`](https://github.com/apache/iotdb-extras/tree/main/connectors/flink-iotdb-connector) 覆盖；本仓额外演示了一个基于旧版 REST v1 客户端的 Kafka→IoTDB 作业。
+
 # IoTDB 的 Kafka Flink Sink
 
 [English](README.md) | 中文
